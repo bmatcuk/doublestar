@@ -5,6 +5,7 @@ import (
 	"os"
 	"path"
 	"testing"
+	"testing/fstest"
 )
 
 type SkipTest struct {
@@ -38,6 +39,41 @@ func TestSkipDirInGlobWalk(t *testing.T) {
 	fsys := os.DirFS("testdata")
 	for idx, tt := range skipTests {
 		testSkipDirInGlobWalkWith(t, idx, tt, fsys)
+	}
+}
+
+func TestGlobWalkAlternativesSkipRoot(t *testing.T) {
+	fsys := fstest.MapFS{"a": {}, "b": {}}
+	for _, pattern := range []string{"{a,b}", "{.,a,b}"} {
+		t.Run(pattern, func(t *testing.T) {
+			var matches []string
+			err := GlobWalk(fsys, pattern, func(p string, _ fs.DirEntry) error {
+				matches = append(matches, p)
+				if len(matches) == 1 {
+					return SkipDir
+				}
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(matches) != 1 {
+				t.Fatalf("expected only the first match, got %v", matches)
+			}
+		})
+	}
+}
+
+func TestGlobWalkAlternativesSkipFinalMatch(t *testing.T) {
+	fsys := fstest.MapFS{"a": {}, "b/c": {}}
+	err := GlobWalk(fsys, "{a,b/c}", func(p string, _ fs.DirEntry) error {
+		if p == "b/c" {
+			return SkipDir
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 
