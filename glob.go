@@ -212,7 +212,7 @@ func (g *glob) globDir(fsys fs.FS, dir, pattern string, matches []string, canMat
 		return g.globDoubleStar(fsys, dir, m, canMatchFiles, beforeMeta)
 	}
 
-	dirs, err := fs.ReadDir(fsys, dir)
+	dirs, err := g.readDir(fsys, dir, pattern)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			e = g.handlePatternNotExist(beforeMeta)
@@ -382,6 +382,22 @@ func indexMatchedOpeningAlt(s string) int {
 		}
 	}
 	return -1
+}
+
+// A directory can allow searching for a known name without allowing a listing.
+// Keep ReadDir's entries when possible, including their symlink information.
+func (g *glob) readDir(fsys fs.FS, dir, pattern string) ([]fs.DirEntry, error) {
+	entries, err := fs.ReadDir(fsys, dir)
+	if errors.Is(err, fs.ErrPermission) && !g.caseInsensitive && !g.noFollow && indexMeta(pattern) == -1 {
+		// Case-insensitive matching needs a listing. WithNoFollow also needs the
+		// original entry because Stat follows symlinks.
+		info, statErr := fs.Stat(fsys, path.Join(dir, unescapeMeta(pattern)))
+		if statErr != nil {
+			return nil, statErr
+		}
+		return []fs.DirEntry{dirEntryFromFileInfo(info)}, nil
+	}
+	return entries, err
 }
 
 // Returns true if the path exists

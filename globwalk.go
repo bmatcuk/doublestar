@@ -278,7 +278,7 @@ func (g *glob) globDirWalk(fsys fs.FS, dir, pattern string, canMatchFiles, befor
 		return g.globDoubleStarWalk(fsys, dir, canMatchFiles, fn)
 	}
 
-	dirs, err := fs.ReadDir(fsys, dir)
+	dirs, err := g.readDir(fsys, dir, pattern)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return g.handlePatternNotExist(beforeMeta)
