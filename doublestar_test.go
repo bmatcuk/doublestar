@@ -285,6 +285,24 @@ func TestMatch(t *testing.T) {
 	}
 }
 
+func TestMatchNegatedClassWithOpeningBracket(t *testing.T) {
+	const pattern = "[!a[]"
+
+	if !ValidatePattern(pattern) {
+		t.Fatalf("ValidatePattern(%q) = false, want true", pattern)
+	}
+
+	matched, err := Match(pattern, "a")
+	if matched || err != nil {
+		t.Fatalf("Match(%q, %q) = %v, %v, want false, nil", pattern, "a", matched, err)
+	}
+
+	matched, err = Match(pattern, "b")
+	if !matched || err != nil {
+		t.Fatalf("Match(%q, %q) = %v, %v, want true, nil", pattern, "b", matched, err)
+	}
+}
+
 func testMatchWith(t *testing.T, idx int, tt MatchTest) {
 	defer func() {
 		if r := recover(); r != nil {

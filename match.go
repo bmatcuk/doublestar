@@ -211,19 +211,18 @@ MATCH:
 					}
 				}
 
-				if matched == negate {
-					// failed to match - if we reached the end of the pattern, that means
-					// we never found a closing `]`
-					if patIdx >= patLen {
-						return false, ErrBadPattern
-					}
-					break
-				}
-
 				closingIdx := indexUnescapedByte(pattern[patIdx:], ']', separator != '\\')
 				if closingIdx == -1 {
 					// no closing `]`
 					return false, ErrBadPattern
+				}
+
+				if matched == negate {
+					// Advance past the complete class before backtracking. A class may
+					// contain '[' or '{', so validating from the current position can
+					// mistake the remainder of a valid class for a malformed pattern.
+					patIdx += closingIdx + 1
+					break
 				}
 
 				patIdx += closingIdx + 1
