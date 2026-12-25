@@ -167,6 +167,41 @@ var matchTests = []MatchTest{
 	{"{[}],a}", "}", true, true, false, nil, false, false, false, true, 2, 2},
 	{"{[}],a}", "a", true, true, false, nil, false, false, false, true, 2, 2},
 	{"{[}],a}", "b", false, false, false, nil, false, false, false, true, 2, 2},
+	{"{[],a]bcd,a/abc}", "abcd", true, true, false, nil, false, false, false, true, 2, 2},
+	{"{[],a]bcd,a/abc}", "]bcd", true, false, false, nil, false, false, false, true, 2, 2},
+	{"{[],a]bcd,a/abc}", ",bcd", true, false, false, nil, false, false, false, true, 2, 2},
+	{"{[],a]bcd,a/abc}", "a/abc", true, true, false, nil, false, false, false, true, 2, 2},
+	{"{[],a]bcd,a/abc}", "bbcd", false, false, false, nil, false, false, false, true, 2, 2},
+	{"{[^],z]bcd,a/abc}", "abcd", true, true, false, nil, false, false, false, true, 2, 2},
+	{"{[^],z]bcd,a/abc}", "]bcd", false, false, false, nil, false, false, false, true, 2, 2},
+	{"{[^],z]bcd,a/abc}", ",bcd", false, false, false, nil, false, false, false, true, 2, 2},
+	{"{[^],z]bcd,a/abc}", "a/abc", true, true, false, nil, false, false, false, true, 2, 2},
+	{"{[!],z]bcd,a/abc}", "abcd", true, true, false, nil, false, false, false, true, 2, 2},
+	{"{[!],z]bcd,a/abc}", "]bcd", false, false, false, nil, false, false, false, true, 2, 2},
+	{"{[!],z]bcd,a/abc}", "a/abc", true, true, false, nil, false, false, false, true, 2, 2},
+	{"{[]}],a}", "]", true, true, false, nil, false, false, false, !onWindows, 3, 2},
+	{"{[]}],a}", "}", true, true, false, nil, false, false, false, true, 3, 2},
+	{"{[]}],a}", "a", true, true, false, nil, false, false, false, true, 3, 2},
+	{"{[]}],a}", "b", false, false, false, nil, false, false, false, true, 3, 2},
+	{"{[^]}],abcd}", "a", true, true, false, nil, false, false, false, true, 11, 10},
+	{"{[^]}],abcd}", "}", false, false, false, nil, false, false, false, true, 11, 10},
+	{"{[^]}],abcd}", "abcd", true, true, false, nil, false, false, false, true, 11, 10},
+	{"{[!]}],abcd}", "a", true, true, false, nil, false, false, false, true, 11, 10},
+	{"{[!]}],abcd}", "}", false, false, false, nil, false, false, false, true, 11, 10},
+	{"{[!]}],abcd}", "abcd", true, true, false, nil, false, false, false, true, 11, 10},
+	{"{[]{],a}", "]", true, false, false, nil, false, false, false, false, 0, 0},
+	{"{[]{],a}", "{", true, false, false, nil, false, false, false, false, 0, 0},
+	{"{[]{],a}", "a", true, false, false, nil, false, false, false, false, 0, 0},
+	{"{[^]{],a}", "{", false, false, false, nil, false, false, false, false, 0, 0},
+	{"{[^]{],a}", "a", true, false, false, nil, false, false, false, false, 0, 0},
+	{"{[!]{],a}", "{", false, false, false, nil, false, false, false, false, 0, 0},
+	{"{[!]{],a}", "a", true, false, false, nil, false, false, false, false, 0, 0},
+	{"a{[],a],}", "a", true, true, false, nil, false, false, false, true, 1, 1},
+	{"a{[]}],}", "a", true, true, false, nil, false, false, false, true, 1, 1},
+	{"{b,[]}", "b", false, false, false, ErrBadPattern, false, false, false, true, 0, 0},
+	{"{b,[^]}", "b", false, false, false, ErrBadPattern, false, false, false, true, 0, 0},
+	{"{b,[!]}", "b", false, false, false, ErrBadPattern, false, false, false, true, 0, 0},
+	{"{b,[]a}", "b", false, false, false, ErrBadPattern, false, false, false, true, 0, 0},
 	{"a/*/*/d", "a/b/c/d", true, true, false, nil, false, false, true, true, 1, 1},
 	// unfortunately, io/fs can't handle this, so neither can Glob =(
 	{"symlinks/broken-symlink", "symlinks/broken-symlink", true, true, false, nil, false, false, true, false, 1, 1},
@@ -445,6 +480,38 @@ func testPathMatchFakeWith(t *testing.T, idx int, tt MatchTest) {
 	ok, err := matchWithSeparator(pattern, testPath, '\\', true, false)
 	if ok != tt.shouldMatch || err != tt.expectedErr {
 		t.Errorf("#%v. PathMatch(%#q, %#q) = %v, %v want %v, %v", idx, pattern, testPath, ok, err, tt.shouldMatch, tt.expectedErr)
+	}
+}
+
+func TestLeadingClosingBracketInAltsWindowsSeparator(t *testing.T) {
+	cases := []struct {
+		pattern, name string
+		want          bool
+		wantErr       error
+	}{
+		{`{[]{],a}`, "]", true, nil},
+		{`{[]{],a}`, "{", true, nil},
+		{`{[]{],a}`, "a", true, nil},
+		{`{[^]{],a}`, "{", false, nil},
+		{`{[^]{],a}`, "a", true, nil},
+		{`{[]\,a],b}`, ",", true, nil},
+		{`{[]\,a],b}`, "b", true, nil},
+		{`{[]\],a}`, "]", true, nil},
+		{`{[]\],a}`, "a", true, nil},
+		{`{b,[]}`, "b", false, ErrBadPattern},
+		{`{b,[^]}`, "b", false, ErrBadPattern},
+		{`{b,[!]}`, "b", false, ErrBadPattern},
+	}
+
+	for idx, tc := range cases {
+		valid := doValidatePattern(tc.pattern, '\\')
+		if valid != (tc.wantErr == nil) {
+			t.Errorf("#%v. doValidatePattern(%#q, '\\\\') = %v want %v", idx, tc.pattern, valid, tc.wantErr == nil)
+		}
+		ok, err := matchWithSeparator(tc.pattern, tc.name, '\\', true, false)
+		if ok != tc.want || err != tc.wantErr {
+			t.Errorf("#%v. matchWithSeparator(%#q, %#q, '\\\\') = %v, %v want %v, %v", idx, tc.pattern, tc.name, ok, err, tc.want, tc.wantErr)
+		}
 	}
 }
 
