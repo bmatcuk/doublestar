@@ -3,7 +3,36 @@ package doublestar
 import (
 	"log"
 	"syscall"
+	"testing"
 )
+
+func TestCouldUnintentionallyMatchHidden(t *testing.T) {
+	cases := []struct {
+		pattern string
+		want    bool
+	}{
+		{"*", true},
+		{"?", true},
+		{"\\*", false},
+		{"[*]", false},
+		{"[?]", false},
+		{"[]*]", false},
+		{"[^]*]", false},
+		{"[!]*]", false},
+		{"[]?]", false},
+		{"[]a]*", true},
+		{"[^]a]?", true},
+		{"[!]]*", true},
+		{"[a\\]]*", true},
+		{"[a\\]*]", false},
+	}
+
+	for _, tc := range cases {
+		if got := couldUnintentionallyMatchHidden(tc.pattern); got != tc.want {
+			t.Errorf("couldUnintentionallyMatchHidden(%#q) = %v, want %v", tc.pattern, got, tc.want)
+		}
+	}
+}
 
 func mkdirpHidden(parts ...string) string {
 	dir := mkdirp(parts...)
