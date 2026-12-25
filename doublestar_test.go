@@ -161,6 +161,7 @@ var matchTests = []MatchTest{
 	{"**/*.txt", "abc/【test】.txt", true, true, false, nil, !onWindows, false, false, true, 1, 1},
 	{"**/【*", "abc/【test】.txt", true, true, false, nil, !onWindows, false, false, true, 1, 1},
 	{"**/{a,b}", "a/b", true, true, false, nil, !onWindows, false, false, true, 7, 5},
+	{"a/*/{b,d}", "a/c/b", true, true, false, nil, false, false, false, true, 1, 1},
 	{"{[a,b]bcd,a/abc}", "abcd", true, true, false, nil, false, false, false, true, 2, 2},
 	{"{[a,b]bcd,a/abc}", "a/abc", true, true, false, nil, false, false, false, true, 2, 2},
 	{"{[a,b]bcd,a/abc}", "abcde", false, false, false, nil, false, false, false, true, 2, 2},
