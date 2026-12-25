@@ -144,6 +144,10 @@ func (g *glob) globAlts(fsys fs.FS, pattern string, openingIdx, closingIdx int, 
 		}
 
 		startIdx = splitIdx + 1
+
+		// if the prefix has meta characters, the alts come after a meta
+		// character, so a missing path no longer means the pattern doesn't exist
+		beforeMeta = beforeMeta && !hasMetaExceptAlts(pattern[:splitIdx])
 	}
 
 	for _, d := range dirs {
