@@ -171,6 +171,8 @@ var matchTests = []MatchTest{
 	{"{[}],a}", "}", true, true, false, nil, false, false, false, true, 2, 2},
 	{"{[}],a}", "a", true, true, false, nil, false, false, false, true, 2, 2},
 	{"{[}],a}", "b", false, false, false, nil, false, false, false, true, 2, 2},
+	{"{a,b/*/c}", "a/c", false, false, false, nil, false, false, false, true, 1, 1},
+	{"{a,b/{c,d}}", "a/c", false, false, false, nil, false, true, false, true, 2, 2},
 	{"a/*/*/d", "a/b/c/d", true, true, false, nil, false, false, true, true, 1, 1},
 	// unfortunately, io/fs can't handle this, so neither can Glob =(
 	{"symlinks/broken-symlink", "symlinks/broken-symlink", true, true, false, nil, false, false, true, false, 1, 1},
