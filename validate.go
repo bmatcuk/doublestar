@@ -70,11 +70,10 @@ VALIDATE:
 			continue
 
 		case '}':
-			if altDepth == 0 {
-				// alt end without a corresponding start
-				return false
+			// An unmatched } is a literal, as Match() treats it.
+			if altDepth > 0 {
+				altDepth--
 			}
-			altDepth--
 			continue
 		}
 	}
