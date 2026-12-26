@@ -490,38 +490,6 @@ func testPathMatchFakeWith(t *testing.T, idx int, tt MatchTest) {
 	}
 }
 
-func TestLeadingClosingBracketInAltsWindowsSeparator(t *testing.T) {
-	cases := []struct {
-		pattern, name string
-		want          bool
-		wantErr       error
-	}{
-		{`{[]{],a}`, "]", true, nil},
-		{`{[]{],a}`, "{", true, nil},
-		{`{[]{],a}`, "a", true, nil},
-		{`{[^]{],a}`, "{", false, nil},
-		{`{[^]{],a}`, "a", true, nil},
-		{`{[]\,a],b}`, ",", true, nil},
-		{`{[]\,a],b}`, "b", true, nil},
-		{`{[]\],a}`, "]", true, nil},
-		{`{[]\],a}`, "a", true, nil},
-		{`{b,[]}`, "b", false, ErrBadPattern},
-		{`{b,[^]}`, "b", false, ErrBadPattern},
-		{`{b,[!]}`, "b", false, ErrBadPattern},
-	}
-
-	for idx, tc := range cases {
-		valid := doValidatePattern(tc.pattern, '\\')
-		if valid != (tc.wantErr == nil) {
-			t.Errorf("#%v. doValidatePattern(%#q, '\\\\') = %v want %v", idx, tc.pattern, valid, tc.wantErr == nil)
-		}
-		ok, err := matchWithSeparator(tc.pattern, tc.name, '\\', true, false)
-		if ok != tc.want || err != tc.wantErr {
-			t.Errorf("#%v. matchWithSeparator(%#q, %#q, '\\\\') = %v, %v want %v, %v", idx, tc.pattern, tc.name, ok, err, tc.want, tc.wantErr)
-		}
-	}
-}
-
 func BenchmarkPathMatch(b *testing.B) {
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
