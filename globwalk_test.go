@@ -5,6 +5,7 @@ import (
 	"os"
 	"path"
 	"testing"
+	"testing/fstest"
 )
 
 type SkipTest struct {
@@ -38,6 +39,22 @@ func TestSkipDirInGlobWalk(t *testing.T) {
 	fsys := os.DirFS("testdata")
 	for idx, tt := range skipTests {
 		testSkipDirInGlobWalkWith(t, idx, tt, fsys)
+	}
+}
+
+func TestGlobWalkRejectsRepeatedPathSeparators(t *testing.T) {
+	fsys := fstest.MapFS{"a/b": {}}
+	var matches []string
+
+	err := GlobWalk(fsys, "a//**", func(p string, _ fs.DirEntry) error {
+		matches = append(matches, p)
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("GlobWalk returned an unexpected error: %v", err)
+	}
+	if len(matches) != 0 {
+		t.Fatalf("GlobWalk returned %#v for a pattern with repeated separators, want no matches", matches)
 	}
 }
 
