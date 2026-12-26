@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 type MatchTest struct {
@@ -915,6 +916,68 @@ func exists(parts ...string) bool {
 	p := path.Join(parts...)
 	_, err := os.Lstat(p)
 	return err == nil
+}
+
+func TestGlobAltDirsIsolation(t *testing.T) {
+	fsys := fstest.MapFS{
+		"a/b/d.txt":   &fstest.MapFile{Data: []byte("false-positive")},
+		"a/b/e.txt":   &fstest.MapFile{Data: []byte("false-positive")},
+		"a/file.txt":  &fstest.MapFile{Data: []byte("plain-file")},
+		"c/sub/d.txt": &fstest.MapFile{Data: []byte("match")},
+		"c/d.txt":     &fstest.MapFile{Data: []byte("match")},
+		"c/e.txt":     &fstest.MapFile{Data: []byte("match")},
+		"x/y1":        &fstest.MapFile{Data: []byte("1")},
+		"x/y2":        &fstest.MapFile{Data: []byte("2")},
+		"x/y3":        &fstest.MapFile{Data: []byte("3")},
+	}
+
+	cases := []struct {
+		name    string
+		pattern string
+		opts    []GlobOption
+		want    []string
+	}{
+		{
+			name:    "wildcard_alt_after_matched_dir",
+			pattern: "{a/b,c/*/d.txt}",
+			want:    []string{"a/b", "c/sub/d.txt"},
+		},
+		{
+			name:    "wildcard_alt_after_matched_file_with_fail_on_io_errors",
+			pattern: "{a/file.txt,c/*/d.txt}",
+			opts:    []GlobOption{WithFailOnIOErrors()},
+			want:    []string{"a/file.txt", "c/sub/d.txt"},
+		},
+		{
+			name:    "nested_alt_after_matched_dir",
+			pattern: "{a/b,c/{d.txt,e.txt}}",
+			want:    []string{"a/b", "c/d.txt", "c/e.txt"},
+		},
+		{
+			name:    "nested_alt_after_matched_file_with_fail_on_io_errors",
+			pattern: "{a/file.txt,c/{*.txt,e.txt}}",
+			opts:    []GlobOption{WithFailOnIOErrors()},
+			want:    []string{"a/file.txt", "c/d.txt", "c/e.txt"},
+		},
+		{
+			name:    "multiple_prior_matches_do_not_corrupt_or_leak",
+			pattern: "{x/*,c/*/d.txt}",
+			opts:    []GlobOption{WithFailOnIOErrors()},
+			want:    []string{"c/sub/d.txt", "x/y1", "x/y2", "x/y3"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := Glob(fsys, tc.pattern, tc.opts...)
+			if err != nil {
+				t.Fatalf("Glob(%#q) returned unexpected error: %v", tc.pattern, err)
+			}
+			if !compareSlices(got, tc.want) {
+				t.Errorf("Glob(%#q) = %#v, want %#v", tc.pattern, got, tc.want)
+			}
+		})
+	}
 }
 
 func TestMain(m *testing.M) {
