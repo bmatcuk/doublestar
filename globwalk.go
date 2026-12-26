@@ -259,6 +259,14 @@ func (g *glob) globDirWalk(fsys fs.FS, dir, pattern string, canMatchFiles, befor
 	}
 
 	if pattern == "**" {
+		// A doublestar must be separated by path components. A repeated slash
+		// leaves a trailing slash in dir (for example, "a//**"). Glob rejects
+		// that path through fs.ReadDir, so GlobWalk must not report the
+		// non-canonical directory either.
+		if path.Clean(dir) != dir {
+			return nil
+		}
+
 		// `**` can match *this* dir
 		info, dirExists, err := g.exists(fsys, dir, beforeMeta)
 		if err != nil {
