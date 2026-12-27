@@ -44,3 +44,13 @@ func testSpecialFilepathGlobCasesWith(t *testing.T, idx int, pattern string) {
 		t.Errorf("#%v. FilepathGlob(%#q) != filepath.Glob(%#q). Got %#v, %v want %#v, %v", idx, pattern, pattern, matches, err, results, stdErr)
 	}
 }
+
+func TestSpecialFilepathGlobCasesWithFilesOnly(t *testing.T) {
+	for _, pattern := range []string{".", "..", "../..", "/", "dir/.."} {
+		pattern = filepath.FromSlash(pattern)
+		matches, err := FilepathGlob(pattern, WithFilesOnly())
+		if err != nil || len(matches) != 0 {
+			t.Errorf("FilepathGlob(%q, WithFilesOnly()) = %v, %v, want no matches and no error", pattern, matches, err)
+		}
+	}
+}

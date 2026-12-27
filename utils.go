@@ -108,12 +108,16 @@ func FilepathGlob(pattern string, opts ...GlobOption) (matches []string, err err
 			pattern = unescapeMeta(pattern)
 		}
 
-		if _, err = os.Lstat(pattern); err != nil {
+		info, err := os.Lstat(pattern)
+		if err != nil {
 			g := newGlob(opts...)
 			if errors.Is(err, os.ErrNotExist) {
 				return nil, g.handlePatternNotExist(true)
 			}
 			return nil, g.forwardErrIfFailOnIOErrors(err)
+		}
+		if len(opts) > 0 && newGlob(opts...).filesOnly && info.IsDir() {
+			return nil, nil
 		}
 		return []string{filepath.FromSlash(pattern)}, nil
 	}
