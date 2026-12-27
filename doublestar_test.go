@@ -98,6 +98,8 @@ var matchTests = []MatchTest{
 	{"[", "a", false, false, false, ErrBadPattern, false, false, true, true, 0, 0},
 	{"[^", "a", false, false, false, ErrBadPattern, false, false, true, true, 0, 0},
 	{"[^bc", "a", false, false, false, ErrBadPattern, false, false, true, true, 0, 0},
+	{"[^bc", "b", false, false, false, ErrBadPattern, false, false, true, true, 0, 0},
+	{"[^]bc", "]", false, false, false, ErrBadPattern, false, false, true, true, 0, 0},
 	{"a[", "a", false, false, false, ErrBadPattern, false, false, true, true, 0, 0},
 	{"a[", "ab", false, false, false, ErrBadPattern, false, false, true, true, 0, 0},
 	{"ad[", "ab", false, false, false, ErrBadPattern, false, false, true, true, 0, 0},

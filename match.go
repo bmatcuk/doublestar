@@ -145,6 +145,7 @@ MATCH:
 
 			case '[':
 				startOfSegment = false
+				classIdx := patIdx
 				if patIdx++; patIdx >= patLen {
 					// class didn't end
 					return false, ErrBadPattern
@@ -217,6 +218,11 @@ MATCH:
 					if patIdx >= patLen {
 						return false, ErrBadPattern
 					}
+
+					// a negated class stops scanning at the rune that matched, so
+					// move back to the `[` before backtracking or validating below;
+					// otherwise validation would start in the middle of the class
+					patIdx = classIdx
 					break
 				}
 
