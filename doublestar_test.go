@@ -94,6 +94,15 @@ var matchTests = []MatchTest{
 	{"[a-b-d]", "-", true, true, false, nil, false, false, false, !onWindows, 3, 2},
 	{"[a-b-d]", "c", false, false, false, nil, false, false, false, true, 3, 2},
 	{"[a-b-x]", "x", true, true, false, nil, false, false, false, true, 4, 3},
+	// a reversed range (lo > hi) is empty and must not match its endpoints,
+	// matching the behavior of path.Match and POSIX/fnmatch
+	{"[c-a]", "c", false, false, false, nil, false, false, true, false, 0, 0},
+	{"[c-a]", "b", false, false, false, nil, false, false, true, false, 0, 0},
+	{"[c-a]", "a", false, false, false, nil, false, false, true, false, 0, 0},
+	{"[b-a]", "a", false, false, false, nil, false, false, true, false, 0, 0},
+	{"[3-1]", "2", false, false, false, nil, false, false, true, false, 0, 0},
+	// a reversed range is still a valid (empty) range, so negating it matches anything
+	{"[^c-a]", "c", true, true, false, nil, false, false, true, false, 0, 0},
 	{"\\", "a", false, false, false, ErrBadPattern, false, false, true, !onWindows, 0, 0},
 	{"[", "a", false, false, false, ErrBadPattern, false, false, true, true, 0, 0},
 	{"[^", "a", false, false, false, ErrBadPattern, false, false, true, true, 0, 0},

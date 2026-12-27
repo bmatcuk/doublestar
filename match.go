@@ -200,6 +200,17 @@ MATCH:
 							patIdx += patRuneLen
 						}
 
+						// if this rune is the low end of a range (`lo-hi`), it
+						// must not match on its own: the range is evaluated on
+						// the next iteration. Otherwise a reversed range such as
+						// `[c-a]` would incorrectly match its low end `c`, even
+						// though `lo <= c <= hi` is never satisfied.
+						if patIdx < patLen && pattern[patIdx] == '-' &&
+							patIdx+1 < patLen && pattern[patIdx+1] != ']' {
+							last = patRune
+							continue
+						}
+
 						// check if the rune matches
 						if matchRune(patRune, nameRune, caseInsensitive) {
 							matched = true
