@@ -390,10 +390,10 @@ func indexMatchedOpeningAlt(s string) int {
 
 // Returns true if the path exists
 func (g *glob) exists(fsys fs.FS, name string, beforeMeta bool) (fs.FileInfo, bool, error) {
-	// name might end in a slash, but Stat doesn't like that
+	// Stat needs the slash removed, but a trailing slash requires a directory.
 	namelen := len(name)
 	if namelen > 1 && name[namelen-1] == '/' {
-		name = name[:namelen-1]
+		return g.isPathDir(fsys, name[:namelen-1], beforeMeta)
 	}
 
 	info, err := fs.Stat(fsys, name)
