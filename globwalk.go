@@ -75,7 +75,7 @@ func (g *glob) doGlobWalk(fsys fs.FS, pattern string, firstSegment, beforeMeta b
 		// The pattern may contain escaped wildcard characters for an exact path match.
 		path := unescapeMeta(pattern)
 		info, pathExists, err := g.exists(fsys, path, beforeMeta)
-		if pathExists && (!firstSegment || !g.filesOnly || !info.IsDir()) {
+		if pathExists && g.matchLiteral(info, firstSegment) {
 			err = fn(path, dirEntryFromFileInfo(info))
 			if err == SkipDir {
 				err = nil

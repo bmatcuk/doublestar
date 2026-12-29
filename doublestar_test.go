@@ -144,6 +144,8 @@ var matchTests = []MatchTest{
 	{"{a,b}}", "a}", true, true, false, nil, false, false, false, false, 0, 0},
 	{"a{bc,}/b", "a/b", true, true, false, nil, false, false, false, true, 2, 2},
 	{"a{bc,}/b", "abc/b", true, true, false, nil, false, false, false, true, 2, 2},
+	{"{1,b}/*", "b/c", true, true, false, nil, false, false, false, true, 1, 1},
+	{"{1,b}", "1", true, true, false, nil, false, false, false, true, 2, 2},
 	{"a{bc{},}", "a", true, true, false, nil, false, false, false, true, 2, 2},
 	{"a/{b/c,c/b}", "a/b/c", true, true, false, nil, false, false, false, true, 2, 2},
 	{"a/{b/c,c/b}", "a/c/b", true, true, false, nil, false, false, false, true, 2, 2},
