@@ -72,7 +72,7 @@ func (g *glob) doGlob(fsys fs.FS, pattern string, m []string, firstSegment, befo
 			return nil, pathErr
 		}
 
-		if pathExists && (!firstSegment || !g.filesOnly || !pathInfo.IsDir()) {
+		if pathExists && g.matchLiteral(pathInfo, firstSegment) {
 			matches = append(matches, path)
 		}
 
@@ -386,6 +386,15 @@ func indexMatchedOpeningAlt(s string) int {
 		}
 	}
 	return -1
+}
+
+// A literal expanded from an alternative can be a parent in the pattern.
+// Only directories can match there, even with WithFilesOnly.
+func (g *glob) matchLiteral(info fs.FileInfo, firstSegment bool) bool {
+	if !firstSegment {
+		return info.IsDir()
+	}
+	return !g.filesOnly || !info.IsDir()
 }
 
 // Returns true if the path exists
