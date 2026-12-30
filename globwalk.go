@@ -74,6 +74,25 @@ func (g *glob) doGlobWalk(fsys fs.FS, pattern string, firstSegment, beforeMeta b
 		// pattern exist?
 		// The pattern may contain escaped wildcard characters for an exact path match.
 		path := unescapeMeta(pattern)
+		if g.caseInsensitive {
+			if resolved, handled, resolveErr := g.resolveCaseInsensitivePath(fsys, path, beforeMeta); handled {
+				if resolveErr != nil {
+					return resolveErr
+				}
+				for _, p := range resolved {
+					info, pathExists, err := g.exists(fsys, p, beforeMeta)
+					if err != nil {
+						return err
+					}
+					if pathExists && (!firstSegment || !g.filesOnly || !info.IsDir()) {
+						if err := fn(p, dirEntryFromFileInfo(info)); err != nil && err != SkipDir {
+							return err
+						}
+					}
+				}
+				return nil
+			}
+		}
 		info, pathExists, err := g.exists(fsys, path, beforeMeta)
 		if pathExists && (!firstSegment || !g.filesOnly || !info.IsDir()) {
 			err = fn(path, dirEntryFromFileInfo(info))
@@ -111,6 +130,19 @@ func (g *glob) doGlobWalk(fsys fs.FS, pattern string, firstSegment, beforeMeta b
 	// characters. They would be equal if they are both -1, which means `dir`
 	// will be ".", and we know that doesn't have meta characters either.
 	if splitIdx <= patternStart {
+		if g.caseInsensitive {
+			if resolved, handled, resolveErr := g.resolveCaseInsensitivePath(fsys, unescapeMeta(dir), beforeMeta); handled {
+				if resolveErr != nil {
+					return resolveErr
+				}
+				for _, d := range resolved {
+					if err := g.globDirWalk(fsys, d, pattern, firstSegment, beforeMeta, fn); err != nil {
+						return err
+					}
+				}
+				return nil
+			}
+		}
 		return g.globDirWalk(fsys, unescapeMeta(dir), pattern, firstSegment, beforeMeta, fn)
 	}
 

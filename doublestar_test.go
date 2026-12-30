@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 type MatchTest struct {
@@ -523,6 +524,50 @@ func TestGlob(t *testing.T) {
 func TestGlobWithCaseInsensitive(t *testing.T) {
 	if fsIsCaseSensitive {
 		doGlobTest(t, numResultsCaseInsensitive, WithCaseInsensitive())
+	}
+}
+
+// Literal segments must also be matched case-insensitively: they used to be
+// Stat()ed exactly, so on a case-sensitive file system "dir/file.txt" and
+// "dir/*.txt" found nothing under WithCaseInsensitive even though
+// "**/file.txt" matched.
+func TestGlobCaseInsensitiveLiteralSegments(t *testing.T) {
+	fsys := fstest.MapFS{
+		"Dir":          {Mode: fs.ModeDir},
+		"Dir/File.txt": {},
+		"Dir/other":    {},
+		"dir":          {Mode: fs.ModeDir},
+		"dir/File.txt": {},
+	}
+	tests := []struct {
+		pattern string
+		want    []string
+	}{
+		{"dir/file.txt", []string{"Dir/File.txt", "dir/File.txt"}},
+		{"DIR/FILE.TXT", []string{"Dir/File.txt", "dir/File.txt"}},
+		{"dir/*.txt", []string{"Dir/File.txt", "dir/File.txt"}},
+		{"dir/other", []string{"Dir/other"}},
+		{"{dir,missing}/file.txt", []string{"Dir/File.txt", "dir/File.txt"}},
+		{"missing/file.txt", nil},
+	}
+	for _, tt := range tests {
+		got, err := Glob(fsys, tt.pattern, WithCaseInsensitive())
+		if err != nil {
+			t.Errorf("Glob(%q): unexpected error: %v", tt.pattern, err)
+		} else if strings.Join(got, ",") != strings.Join(tt.want, ",") {
+			t.Errorf("Glob(%q) = %q, want %q", tt.pattern, got, tt.want)
+		}
+
+		var walked []string
+		err = GlobWalk(fsys, tt.pattern, func(path string, d fs.DirEntry) error {
+			walked = append(walked, path)
+			return nil
+		}, WithCaseInsensitive())
+		if err != nil {
+			t.Errorf("GlobWalk(%q): unexpected error: %v", tt.pattern, err)
+		} else if strings.Join(walked, ",") != strings.Join(tt.want, ",") {
+			t.Errorf("GlobWalk(%q) = %q, want %q", tt.pattern, walked, tt.want)
+		}
 	}
 }
 
