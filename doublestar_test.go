@@ -1061,3 +1061,31 @@ func TestMain(m *testing.M) {
 
 	os.Exit(m.Run())
 }
+
+func TestMatchFinalStar(t *testing.T) {
+	for _, tc := range []struct {
+		pattern, name string
+		want          bool
+	}{
+		{"build/*", "build/résumé.txt", true},
+		{"build/*", "build/assets/app.js", false},
+		{"**/build/*", "build/assets/build/app.js", true},
+		{"**/build/*", "build/assets/app.js", false},
+	} {
+		if got, err := Match(tc.pattern, tc.name); err != nil || got != tc.want {
+			t.Errorf("Match(%q, %q) = %t, %v; want %t, nil", tc.pattern, tc.name, got, err, tc.want)
+		}
+	}
+}
+
+func BenchmarkMatchFinalStar(b *testing.B) {
+	for _, name := range []string{"build/application-bundle.63c821.min.js", "build/app.js", "build/assets/app.js"} {
+		b.Run(name, func(b *testing.B) {
+			for i := 0; i < b.N; i++ {
+				if _, err := Match("build/*", name); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}

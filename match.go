@@ -2,6 +2,7 @@ package doublestar
 
 import (
 	"path/filepath"
+	"strings"
 	"unicode"
 	"unicode/utf8"
 )
@@ -124,6 +125,11 @@ MATCH:
 							continue
 						}
 					}
+				}
+				// A final star can consume the remainder of this segment. If
+				// there is another separator, an earlier ** may need to retry.
+				if patIdx == patLen && !strings.ContainsRune(name[nameIdx:], separator) {
+					return true, nil
 				}
 				startOfSegment = false
 
