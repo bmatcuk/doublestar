@@ -4,6 +4,9 @@ import (
 	"errors"
 	"io/fs"
 	"path"
+	"sort"
+	"strings"
+	"unicode"
 )
 
 // Glob returns the names of all files matching pattern or nil if there is no
@@ -51,6 +54,89 @@ func Glob(fsys fs.FS, pattern string, opts ...GlobOption) ([]string, error) {
 	return g.doGlob(fsys, pattern, nil, true, true)
 }
 
+// equalFoldLower reports whether a and b are equal under the same naive
+// case folding used for pattern matching: unicode.ToLower() per rune.
+func equalFoldLower(a, b string) bool {
+	ar, br := []rune(a), []rune(b)
+	if len(ar) != len(br) {
+		return false
+	}
+	for i := range ar {
+		if unicode.ToLower(ar[i]) != unicode.ToLower(br[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+// resolveCaseInsensitivePath returns the actual paths in fsys that match the
+// literal (meta-free, already unescaped) path when alphabetic characters are
+// compared case-insensitively, as WithCaseInsensitive documents. A literal
+// segment cannot simply be Stat()ed: on a case-sensitive file system that
+// would miss entries whose case differs from the pattern, even though a
+// meta segment such as `*` would match them. Each segment is therefore
+// looked up in its parent directory. More than one path can match when
+// entries differ only by case.
+//
+// handled is false for paths this lookup does not apply to (empty, ".", or
+// containing empty, "." or ".." segments); callers fall back to their
+// existing exact-path handling for those.
+func (g *glob) resolveCaseInsensitivePath(fsys fs.FS, name string, beforeMeta bool) (paths []string, handled bool, err error) {
+	if name == "" || name == "." {
+		return nil, false, nil
+	}
+	if strings.HasPrefix(name, "./") {
+		return nil, false, nil
+	}
+	rest := name
+	trailingSlash := strings.HasSuffix(rest, "/")
+	rest = strings.TrimSuffix(rest, "/")
+	if rest == "" {
+		return nil, false, nil
+	}
+	segments := strings.Split(rest, "/")
+	for _, seg := range segments {
+		if seg == "" || seg == "." || seg == ".." {
+			return nil, false, nil
+		}
+	}
+
+	candidates := []string{"."}
+	var readErr error
+	for _, seg := range segments {
+		var next []string
+		for _, dir := range candidates {
+			entries, err := fs.ReadDir(fsys, dir)
+			if err != nil {
+				if readErr == nil {
+					readErr = err
+				}
+				continue
+			}
+			for _, entry := range entries {
+				if equalFoldLower(entry.Name(), seg) {
+					next = append(next, path.Join(dir, entry.Name()))
+				}
+			}
+		}
+		if len(next) == 0 {
+			if readErr != nil && !errors.Is(readErr, fs.ErrNotExist) {
+				return nil, true, g.forwardErrIfFailOnIOErrors(readErr)
+			}
+			return nil, true, g.handlePatternNotExist(beforeMeta)
+		}
+		candidates = next
+	}
+
+	sort.Strings(candidates)
+	for i := range candidates {
+		if trailingSlash {
+			candidates[i] += "/"
+		}
+	}
+	return candidates, true, nil
+}
+
 // Does the actual globbin'
 //   - firstSegment is true if we're in the first segment of the pattern, ie,
 //     the right-most part where we can match files. If it's false, we're
@@ -67,6 +153,23 @@ func (g *glob) doGlob(fsys fs.FS, pattern string, m []string, firstSegment, befo
 		// pattern exist?
 		// The pattern may contain escaped wildcard characters for an exact path match.
 		path := unescapeMeta(pattern)
+		if g.caseInsensitive {
+			if resolved, handled, resolveErr := g.resolveCaseInsensitivePath(fsys, path, beforeMeta); handled {
+				if resolveErr != nil {
+					return nil, resolveErr
+				}
+				for _, p := range resolved {
+					pathInfo, pathExists, pathErr := g.exists(fsys, p, beforeMeta)
+					if pathErr != nil {
+						return nil, pathErr
+					}
+					if pathExists && (!firstSegment || !g.filesOnly || !pathInfo.IsDir()) {
+						matches = append(matches, p)
+					}
+				}
+				return
+			}
+		}
 		pathInfo, pathExists, pathErr := g.exists(fsys, path, beforeMeta)
 		if pathErr != nil {
 			return nil, pathErr
@@ -106,6 +209,23 @@ func (g *glob) doGlob(fsys fs.FS, pattern string, m []string, firstSegment, befo
 	// characters. They would be equal if they are both -1, which means `dir`
 	// will be ".", and we know that doesn't have meta characters either.
 	if splitIdx <= patternStart {
+		if g.caseInsensitive {
+			if resolved, handled, resolveErr := g.resolveCaseInsensitivePath(fsys, unescapeMeta(dir), beforeMeta); handled {
+				if resolveErr != nil {
+					return nil, resolveErr
+				}
+				for _, d := range resolved {
+					matches, err = g.globDir(fsys, d, pattern, matches, firstSegment, beforeMeta)
+					if err != nil {
+						return nil, err
+					}
+				}
+				if len(resolved) > 1 {
+					sort.Strings(matches)
+				}
+				return matches, nil
+			}
+		}
 		return g.globDir(fsys, unescapeMeta(dir), pattern, matches, firstSegment, beforeMeta)
 	}
 
