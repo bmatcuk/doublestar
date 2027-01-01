@@ -4,7 +4,6 @@ import (
 	"errors"
 	"io/fs"
 	"path"
-	"path/filepath"
 	"strings"
 )
 
@@ -168,24 +167,22 @@ func (g *glob) globAltsWalk(fsys fs.FS, pattern string, openingIdx, closingIdx i
 			}
 			skip = ""
 		}
-		if err = fn(m.Path, m.Entry); err != nil {
-			if err == SkipDir {
-				isDir, err := g.isDir(fsys, "", m.Path, m.Entry)
-				if err != nil {
-					return err
-				}
-				if isDir {
-					// append a slash to guarantee `skip` will be treated as a parent dir
-					skip = m.Path + "/"
-				} else {
-					// Dir() calls Clean() which calls FromSlash(), so we need to convert
-					// back to slashes
-					skip = filepath.ToSlash(filepath.Dir(m.Path)) + "/"
-				}
-				err = nil
-				continue
+		if callbackErr := fn(m.Path, m.Entry); callbackErr != nil {
+			if callbackErr != SkipDir {
+				return callbackErr
 			}
-			return
+			isDir, statErr := g.isDir(fsys, "", m.Path, m.Entry)
+			if statErr != nil {
+				return statErr
+			}
+			dir := m.Path
+			if !isDir {
+				dir = path.Dir(dir)
+			}
+			if dir == "." {
+				return nil
+			}
+			skip = dir + "/"
 		}
 	}
 
