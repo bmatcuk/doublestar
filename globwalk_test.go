@@ -5,6 +5,7 @@ import (
 	"os"
 	"path"
 	"testing"
+	"testing/fstest"
 )
 
 type SkipTest struct {
@@ -86,5 +87,37 @@ func testSkipDirInGlobWalkWith(t *testing.T, idx int, tt SkipTest, fsys fs.FS, o
 	}
 	if hadBadMatch {
 		t.Errorf("#%v. GlobWalk(%#q) should not have matched %#q, but did", idx, tt.pattern, tt.shouldNotContain)
+	}
+}
+
+func TestGlobWalkSkipDirWithInterleavedSiblings(t *testing.T) {
+	fsys := fstest.MapFS{
+		"src/file.go":    {},
+		"src-old/old.go": {},
+		"src-old.md":     {},
+		"src.md":         {},
+		"tests/test.go":  {},
+	}
+	for _, tt := range []struct {
+		pattern string
+		want    []string
+	}{
+		{"{src,src-old,src/file.go}", []string{"src", "src-old"}},
+		{
+			"{src*,src*/**,tests/**}",
+			[]string{"src", "src-old", "src-old.md", "src.md", "tests", "tests/test.go"},
+		},
+	} {
+		var got []string
+		err := GlobWalk(fsys, tt.pattern, func(p string, _ fs.DirEntry) error {
+			got = append(got, p)
+			if p == "src" || p == "src-old" {
+				return SkipDir
+			}
+			return nil
+		})
+		if err != nil || !compareSlices(got, tt.want) {
+			t.Errorf("GlobWalk(%q) visited %v, err = %v; want %v, nil", tt.pattern, got, err, tt.want)
+		}
 	}
 }
