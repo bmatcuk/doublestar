@@ -148,23 +148,25 @@ func (g *glob) globAltsWalk(fsys fs.FS, pattern string, openingIdx, closingIdx i
 		}
 	}
 
+	var pending []string
 	skip := ""
+nextMatch:
 	for _, m := range matches {
+		// A sibling like "src.md" sorts between "src" and "src/file.go".
+		// Such siblings can also be skipped, so resume deferred prefixes
+		// in reverse order as we reach their descendants.
+		for n := len(pending); n > 0 && m.Path >= pending[n-1]; n-- {
+			if strings.HasPrefix(m.Path, pending[n-1]) {
+				continue nextMatch
+			}
+			pending = pending[:n-1]
+		}
 		if skip != "" {
-			// Because matches are sorted, we know that descendants of the skipped
-			// item must come immediately after the skipped item. If we find an item
-			// that does not have a prefix matching the skipped item, we know we're
-			// done skipping. I'm using strings.HasPrefix here because
-			// filepath.HasPrefix has been marked deprecated (and just calls
-			// strings.HasPrefix anyway). The reason it's deprecated is because it
-			// doesn't handle case-insensitive paths, nor does it guarantee that the
-			// prefix is actually a parent directory. Neither is an issue here: the
-			// paths come from the system so their cases will match, and we guarantee
-			// a parent directory by appending a slash to the prefix.
-			//
-			// NOTE: m.Path will always use slashes as path separators.
 			if strings.HasPrefix(m.Path, skip) {
 				continue
+			}
+			if m.Path < skip {
+				pending = append(pending, skip)
 			}
 			skip = ""
 		}
@@ -189,7 +191,7 @@ func (g *glob) globAltsWalk(fsys fs.FS, pattern string, openingIdx, closingIdx i
 		}
 	}
 
-	return
+	return nil
 }
 
 // runs actual matching for alts
